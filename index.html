@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MESH-SOS Prototype</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        meshOrange: '#ff6600',
+                        meshRed: '#ff0000',
+                        meshDark: '#0a0a0a',
+                        meshGray: '#1a1a1a',
+                    },
+                    animation: {
+                        'pulse-fast': 'pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'ping-slow': 'ping 2s cubic-bezier(0, 0, 0.2, 1) infinite',
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="bg-black">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- Icons ---
+        const IconAlertTriangle = ({ className = "w-6 h-6" }) => (<svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>);
+        const IconRadio = ({ className = "w-6 h-6" }) => (<svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/></svg>);
+        const IconFlame = ({ className = "w-6 h-6" }) => (<svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>);
+        const IconMic = ({ className = "w-6 h-6" }) => (<svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>);
+        const IconBattery = ({ className = "w-6 h-6", strokeWidth = "2" }) => (<svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round"><rect width="16" height="10" x="2" y="7" rx="2" ry="2"/><line x1="22" x2="22" y1="11" y2="13"/></svg>);
+        const IconBatteryCharging = ({ className = "w-6 h-6" }) => (<svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 18H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h3.19M15 6h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-3.19"/><line x1="23" y1="13" x2="23" y2="11"/><polyline points="11 6 7 12 13 12 9 18"/></svg>);
+        const IconMap = ({ className = "w-6 h-6" }) => (<svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" x2="9" y1="3" y2="18"/><line x1="15" x2="15" y1="6" y2="21"/></svg>);
+        const IconWifiSlash = ({ className = "w-6 h-6" }) => (<svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="2" y1="2" x2="22" y2="22"></line><path d="M8.5 16.5a5 5 0 0 1 7 0"></path><path d="M2 8.82a15 15 0 0 1 4.17-2.65"></path><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.82"></path></svg>);
+        const IconActivity = ({ className = "w-6 h-6" }) => (<svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>);
+        const IconInfo = ({ className = "w-6 h-6" }) => (<svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>);
+
+        // --- Main App Component ---
+        const App = () => {
+            const [activeScreen, setActiveScreen] = useState('home');
+            const [isSOSActive, setIsSOSActive] = useState(false);
+            const [batteryMode, setBatteryMode] = useState(false);
+            const [meshNodes, setMeshNodes] = useState(3);
+            const [alerts, setAlerts] = useState([
+                { id: 1, type: 'Critical', message: 'Medical emergency reported 0.2km North', time: '2m ago' },
+                { id: 2, type: 'Info', message: 'Node 45-B joined the mesh', time: '10m ago' }
+            ]);
+            const [broadcastProgress, setBroadcastProgress] = useState(0);
+            const [selectedEmergency, setSelectedEmergency] = useState(null);
+
+            const emergencyTips = {
+                'Medical': ['Apply direct pressure to bleeding wounds', 'Do not move the person if a neck/back injury is suspected', 'Ensure their airway is clear and monitor breathing'],
+                'Fire': ['Stay low to the ground to avoid inhaling smoke', 'Test doors with the back of your hand before opening', 'If clothes catch fire: Stop, Drop, and Roll'],
+                'Security': ['Find a secure room, lock and barricade the door', 'Silence your phone and remain completely quiet', 'Do not attempt to confront the intruder'],
+                'Trapped': ['Tap rhythmically on pipes or walls so rescuers hear', 'Conserve energy and limit water intake', 'Cover your mouth with a cloth to filter out dust'],
+                'Women Safety': ['Share your live location with trusted contacts if possible', 'Move toward a well-lit, crowded public area', 'Keep your phone accessible and ready to call authorities', 'Trust your instincts—if you feel unsafe, leave immediately'],
+                'Accident': ['Move to a safe area away from traffic or further danger', 'Do not move severely injured people unless they are in immediate danger', 'Wait for emergency responders before taking major action']
+            };
+
+            // SOS Broadcasting Simulation
+            useEffect(() => {
+                let interval;
+                if (isSOSActive) {
+                    interval = setInterval(() => {
+                        setBroadcastProgress(prev => {
+                            if (prev >= 100) return 100;
+                            return prev + 10;
+                        });
+                    }, 300);
+                } else {
+                    setBroadcastProgress(0);
+                }
+                return () => clearInterval(interval);
+            }, [isSOSActive]);
+
+            // Simulate finding new nodes randomly
+            useEffect(() => {
+                const interval = setInterval(() => {
+                    if (Math.random() > 0.7) {
+                        setMeshNodes(prev => prev < 12 ? prev + 1 : prev);
+                    }
+                }, 8000);
+                return () => clearInterval(interval);
+            }, []);
+
+            const triggerSOS = () => {
+                setIsSOSActive(true);
+                setActiveScreen('sos_active');
+                setSelectedEmergency(null);
+                setAlerts([{ id: Date.now(), type: 'Critical', message: 'Your SOS broadcast has started. Standby.', time: 'Just now' }, ...alerts]);
+            };
+
+            const confirmSOSProblem = (type) => {
+                setSelectedEmergency(type);
+                setAlerts([{ id: Date.now(), type: 'Critical', message: `Emergency type updated to: ${type}. Relaying to mesh.`, time: 'Just now' }, ...alerts]);
+            };
+
+            const cancelSOS = () => {
+                setIsSOSActive(false);
+                setActiveScreen('home');
+                setSelectedEmergency(null);
+                setAlerts([{ id: Date.now(), type: 'Info', message: 'SOS broadcast terminated by user.', time: 'Just now' }, ...alerts]);
+            };
+
+            const handleAITrigger = (type) => {
+                const isFire = type === 'Fire';
+                const newAlert = {
+                    id: Date.now(),
+                    type: isFire ? 'Warning' : 'Critical',
+                    message: `Offline AI: Detected ${isFire ? 'Hazardous Fire Condition' : 'Voice SOS'} nearby`,
+                    time: 'Just now'
+                };
+                setAlerts([newAlert, ...alerts]);
+                
+                // Add a small flash effect on the map
+                const mapIndicator = document.getElementById('map-flash');
+                if (mapIndicator) {
+                    mapIndicator.classList.remove('hidden');
+                    setTimeout(() => mapIndicator.classList.add('hidden'), 2000);
+                }
+            };
+
+            return (
+                <div className={`min-h-screen bg-meshDark text-gray-100 font-sans transition-all duration-500 pb-10 ${batteryMode ? 'grayscale contrast-125 brightness-90' : ''}`}>
+                    {/* Header */}
+                    <header className="flex justify-between items-center p-4 border-b border-gray-800 bg-black sticky top-0 z-10 shadow-md">
+                        <div className="flex items-center space-x-2">
+                            <IconWifiSlash className="text-meshOrange w-6 h-6" />
+                            <h1 className="text-xl font-bold tracking-wider text-white">MESH<span className="text-meshOrange">-SOS</span></h1>
+                        </div>
+                        <div className="flex items-center space-x-4">
+                            <div className="flex items-center space-x-1 text-xs font-semibold px-2 py-1 bg-gray-900 rounded-full border border-gray-700">
+                                <IconRadio className={`w-4 h-4 ${meshNodes > 0 ? 'text-green-500' : 'text-gray-500'} ${isSOSActive ? 'animate-pulse text-meshOrange' : ''}`} />
+                                <span className={meshNodes > 0 ? 'text-green-400' : 'text-gray-400'}>{meshNodes} Nodes</span>
+                            </div>
+                            <button 
+                                onClick={() => setBatteryMode(!batteryMode)}
+                                className={`flex items-center p-2 rounded-full transition-colors ${batteryMode ? 'bg-white text-black' : 'bg-gray-800 text-gray-400 hover:bg-gray-700 hover:text-white'}`}
+                                title="Toggle Battery Efficient Mode"
+                            >
+                                <IconBattery className="w-5 h-5" strokeWidth={batteryMode ? "3" : "2"} />
+                            </button>
+                        </div>
+                    </header>
+
+                    <main className="max-w-md mx-auto mt-6 px-4 space-y-6">
+                        
+                        {activeScreen === 'home' ? (
+                            <>
+                                {/* Main SOS Action Area */}
+                                <section className="flex flex-col items-center justify-center p-6 bg-meshGray rounded-3xl border border-gray-800 shadow-xl relative overflow-hidden">
+                                    <h2 className="text-sm font-semibold text-gray-400 mb-6 uppercase tracking-widest">Emergency Broadcast</h2>
+                                    
+                                    <div className="relative">
+                                        <button 
+                                            onClick={triggerSOS}
+                                            className={`relative z-10 flex flex-col items-center justify-center w-48 h-48 rounded-full shadow-2xl transition-all duration-300 transform bg-gradient-to-b from-meshOrange to-red-600 hover:scale-105 shadow-[0_0_30px_rgba(255,102,0,0.3)]`}
+                                        >
+                                            <IconActivity className="w-16 h-16 text-white mb-2" />
+                                            <span className="text-3xl font-extrabold text-white tracking-widest">SOS</span>
+                                        </button>
+                                    </div>
+
+                                    {/* Broadcast Status */}
+                                    <div className="w-full mt-8 h-12 flex flex-col justify-center">
+                                        <p className="text-sm text-gray-500 text-center">Tap button to alert nearby devices</p>
+                                    </div>
+                                </section>
+
+                                <div className="grid grid-cols-2 gap-4">
+                                    {/* Crisis Map Simulation */}
+                                    <section className="bg-meshGray p-4 rounded-2xl border border-gray-800 shadow-lg relative overflow-hidden flex flex-col h-48">
+                                        <h3 className="text-xs font-bold text-gray-400 mb-2 flex items-center"><IconMap className="w-4 h-4 mr-1"/> Local Mesh Map</h3>
+                                        <div className="flex-1 bg-black rounded-lg border border-gray-700 relative flex items-center justify-center p-2">
+                                            {/* Map Grid Pattern */}
+                                            <div className="absolute inset-0 opacity-20" style={{ backgroundImage: 'radial-gradient(#4b5563 1px, transparent 1px)', backgroundSize: '10px 10px' }}></div>
+                                            
+                                            {/* You */}
+                                            <div className="absolute w-3 h-3 bg-blue-500 rounded-full shadow-[0_0_10px_rgba(59,130,246,0.8)] z-10"></div>
+                                            <span className="absolute text-[8px] text-blue-400 font-bold -mt-6">YOU</span>
+                                            
+                                            {/* Simulated Peers based on meshNodes */}
+                                            {meshNodes >= 1 && <div className="absolute w-2 h-2 bg-green-500 rounded-full top-4 left-6"></div>}
+                                            {meshNodes >= 2 && <div className="absolute w-2 h-2 bg-green-500 rounded-full bottom-6 right-8"></div>}
+                                            {meshNodes >= 3 && <div className="absolute w-2 h-2 bg-green-500 rounded-full top-8 right-4"></div>}
+                                            
+                                            {/* Dynamic Flash Indicator for AI triggers */}
+                                            <div id="map-flash" className="absolute w-6 h-6 bg-red-500 rounded-full opacity-0 scale-150 animate-ping hidden top-6 left-10"></div>
+                                        </div>
+                                    </section>
+
+                                    {/* Offline AI Listeners */}
+                                    <section className="bg-meshGray p-4 rounded-2xl border border-gray-800 shadow-lg flex flex-col h-48">
+                                        <h3 className="text-xs font-bold text-gray-400 mb-2">Offline AI Sensors</h3>
+                                        <div className="flex-1 flex flex-col justify-around gap-2">
+                                            <button 
+                                                onClick={() => handleAITrigger('Fire')}
+                                                className="flex items-center justify-between p-2 bg-black border border-gray-700 rounded-lg hover:border-meshOrange hover:bg-gray-900 transition group"
+                                            >
+                                                <div className="flex items-center">
+                                                    <div className="p-1.5 bg-orange-900/30 text-meshOrange rounded-md mr-2 group-hover:bg-meshOrange group-hover:text-black transition">
+                                                        <IconFlame className="w-4 h-4" />
+                                                    </div>
+                                                    <span className="text-xs font-semibold text-gray-300">Detect Fire</span>
+                                                </div>
+                                            </button>
+                                            
+                                            <button 
+                                                onClick={() => handleAITrigger('Voice')}
+                                                className="flex items-center justify-between p-2 bg-black border border-gray-700 rounded-lg hover:border-meshRed hover:bg-gray-900 transition group"
+                                            >
+                                                <div className="flex items-center">
+                                                    <div className="p-1.5 bg-red-900/30 text-meshRed rounded-md mr-2 group-hover:bg-meshRed group-hover:text-black transition">
+                                                        <IconMic className="w-4 h-4" />
+                                                    </div>
+                                                    <span className="text-xs font-semibold text-gray-300">Detect Voice</span>
+                                                </div>
+                                            </button>
+                                        </div>
+                                    </section>
+                                </div>
+
+                                {/* Alert Feed */}
+                                <section>
+                                    <h3 className="text-sm font-bold text-gray-300 mb-3 ml-1">Mesh Alerts Inbox</h3>
+                                    <div className="space-y-3">
+                                        {alerts.map(alert => (
+                                            <div key={alert.id} className="p-3 bg-meshGray border border-gray-800 rounded-xl shadow-md flex items-start gap-3">
+                                                <div className="mt-0.5">
+                                                    {alert.type === 'Critical' && <IconAlertTriangle className="w-5 h-5 text-meshRed" />}
+                                                    {alert.type === 'Warning' && <IconFlame className="w-5 h-5 text-meshOrange" />}
+                                                    {alert.type === 'Info' && <IconInfo className="w-5 h-5 text-blue-400" />}
+                                                </div>
+                                                <div className="flex-1">
+                                                    <div className="flex justify-between items-baseline mb-1">
+                                                        <span className={`text-xs font-bold uppercase ${alert.type === 'Critical' ? 'text-meshRed' : alert.type === 'Warning' ? 'text-meshOrange' : 'text-blue-400'}`}>
+                                                            {alert.type}
+                                                        </span>
+                                                        <span className="text-[10px] text-gray-500">{alert.time}</span>
+                                                    </div>
+                                                    <p className="text-sm text-gray-300 leading-snug">{alert.message}</p>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </section>
+                            </>
+                        ) : (
+                            <section className="flex flex-col items-center justify-center p-6 bg-meshGray rounded-3xl border border-meshRed shadow-[0_0_50px_rgba(255,0,0,0.2)] relative overflow-hidden space-y-6 mt-10">
+                                <h2 className="text-3xl font-extrabold text-white text-center">ALERT SENT</h2>
+                                <p className="text-gray-400 text-center text-sm">Broadcasting your location and status to <span className="text-green-400 font-bold">{meshNodes} nearby peers</span>.</p>
+                                
+                                <div className="w-full bg-black rounded-full h-2 overflow-hidden border border-gray-700">
+                                    <div className="bg-meshOrange h-2 rounded-full transition-all duration-300 ease-out" style={{ width: `${broadcastProgress}%` }}></div>
+                                </div>
+                                
+                                <div className="w-full mt-4 bg-black p-4 rounded-xl border border-gray-800">
+                                    <h3 className="text-sm font-semibold text-gray-300 mb-4 text-center">What is your emergency?</h3>
+                                    <div className="grid grid-cols-2 gap-3">
+                                        {['Medical', 'Fire', 'Security', 'Trapped', 'Women Safety', 'Accident'].map(type => (
+                                            <button 
+                                                key={type}
+                                                onClick={() => confirmSOSProblem(type)}
+                                                className={`p-3 rounded-xl border-2 font-bold transition-all ${selectedEmergency === type ? 'bg-meshRed text-white border-meshRed shadow-[0_0_15px_rgba(255,0,0,0.5)]' : 'bg-gray-900 text-gray-400 border-gray-700 hover:border-meshOrange hover:text-white'}`}
+                                            >
+                                                {type}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                                
+                                {selectedEmergency && (
+                                    <div className="w-full bg-black p-4 rounded-xl border border-gray-800 animate-fade-in mt-2">
+                                        <p className="text-green-400 text-sm font-bold text-center animate-pulse mb-3">✓ Status: {selectedEmergency} details relayed</p>
+                                        <h4 className="text-xs font-bold text-meshOrange mb-2 uppercase tracking-wider">Safety Tips</h4>
+                                        <ul className="text-sm text-gray-300 space-y-2 list-disc pl-5">
+                                            {emergencyTips[selectedEmergency].map((tip, idx) => (
+                                                <li key={idx}>{tip}</li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                )}
+
+                                <button 
+                                    onClick={cancelSOS}
+                                    className="mt-4 px-8 py-3 border-2 border-gray-600 text-gray-400 rounded-full font-bold hover:bg-gray-800 hover:text-white transition w-full"
+                                >
+                                    CANCEL SOS
+                                </button>
+                            </section>
+                        )}
+                        
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
